@@ -3,16 +3,27 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Edge-to-Cloud Sync Worker — Fullstack Engineering Technical Challenge (TypeScript)",
+  "description": "Edge-to-Cloud Sync Monitor — Fullstack Engineering Technical Challenge (TypeScript + React + Zustand)",
   "scripts": {
+    "dev": "vite",
+    "build": "vite build",
     "test": "tsx --test",
     "test:watch": "tsx --test --watch",
     "typecheck": "tsc --noEmit"
   },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zustand": "^5.0.3"
+  },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
     "tsx": "^4.19.0",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0"
   },
   "engines": {
     "node": ">=20.0.0"

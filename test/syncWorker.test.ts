@@ -1,9 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { EdgeStore } from '../src/edgeStore.ts';
-import { CloudApi } from '../src/cloudApi.ts';
-import { SyncWorker } from '../src/syncWorker.ts';
-import type { EdgeRecordInput } from '../src/types.ts';
+import { EdgeStore } from '../src/sync/edgeStore.ts';
+import { CloudApi } from '../src/sync/cloudApi.ts';
+import { SyncWorker } from '../src/sync/syncWorker.ts';
+import type { EdgeRecordInput } from '../src/sync/types.ts';
 
 function makeRecords(count: number, payloadSize = 20): EdgeRecordInput[] {
   return Array.from({ length: count }, (_, i) => ({

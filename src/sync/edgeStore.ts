@@ -1,4 +1,4 @@
-import type { EdgeRecord, EdgeRecordInput, PageResult } from './types.ts';
+import type { EdgeRecord, EdgeRecordInput, EdgeSnapshot, PageResult } from './types.ts';
 
 /**
  * Simulated local storage on an Edge device.
@@ -15,7 +15,20 @@ export class EdgeStore {
 
   constructor(initialRecords: EdgeRecordInput[] = []) {
     this._records = new Map();
-    for (const rec of initialRecords) {
+    this.addRecords(initialRecords);
+
+    this.metrics = {
+      getAllPendingCalls: 0,
+      getPendingPageCalls: 0,
+      peakRecordsLoadedAtOnce: 0,
+    };
+  }
+
+  /**
+   * Adds new pending records to the local edge store.
+   */
+  addRecords(records: EdgeRecordInput[]): void {
+    for (const rec of records) {
       this._records.set(rec.id, {
         deviceId: 'edge-01',
         timestamp: Date.now(),
@@ -23,12 +36,6 @@ export class EdgeStore {
         status: 'pending',
       });
     }
-
-    this.metrics = {
-      getAllPendingCalls: 0,
-      getPendingPageCalls: 0,
-      peakRecordsLoadedAtOnce: 0,
-    };
   }
 
   /**
@@ -113,7 +120,7 @@ export class EdgeStore {
   /**
    * Returns a snapshot of all records by status (for assertions/inspection).
    */
-  getSnapshot(): { pending: EdgeRecord[]; synced: EdgeRecord[]; failed: EdgeRecord[] } {
+  getSnapshot(): EdgeSnapshot {
     const pending: EdgeRecord[] = [];
     const synced: EdgeRecord[] = [];
     const failed: EdgeRecord[] = [];

@@ -29,6 +29,7 @@ export class CloudApiError extends Error {
 }
 
 const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+const utf8ByteLength = (str: string): number => new TextEncoder().encode(str).length;
 
 /**
  * Simulated remote Cloud API that accepts record uploads in batches.
@@ -131,7 +132,7 @@ export class CloudApi {
         );
       }
 
-      const payloadBytes = Buffer.byteLength(JSON.stringify(records), 'utf8');
+      const payloadBytes = utf8ByteLength(JSON.stringify(records));
       if (payloadBytes > this.maxBatchBytes) {
         this._recordStatus(413);
         throw new CloudApiError(

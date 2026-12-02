@@ -16,6 +16,12 @@ export interface EdgeRecord {
   lastError?: string;
 }
 
+export interface EdgeSnapshot {
+  pending: EdgeRecord[];
+  synced: EdgeRecord[];
+  failed: EdgeRecord[];
+}
+
 export interface PageResult {
   records: EdgeRecord[];
   nextCursor: string | null;
@@ -52,7 +58,7 @@ export interface SyncWorkerOptions {
   maxRetries?: number;
   concurrency?: number;
   pageSize?: number;
-  maxBatchBytes?: number;
+  onStatusChange?: (event: { type: string; message?: string; retryAfterMs?: number }) => void;
 }
 
 export interface SyncResult {
