@@ -1,30 +1,31 @@
 import { useEffect } from 'react';
-import { useSyncStore } from './store/useSyncStore.ts';
+import type { EdgeSnapshot } from './sync/types.ts';
 
 function SyncToolbar() {
-  const store = useSyncStore();
+  // TODO: Connect to useSyncStore
+  const isSyncing = false;
+  const autoSync = false;
+  const triggerSync = () => {};
+  const addMoreRecords = (_count: number) => {};
+  const toggleAutoSync = () => {};
 
   useEffect(() => {
-    if (store.config.autoSync) {
-      setInterval(() => {
-        store.triggerSync();
-      }, 2000);
-    }
-  }, [store.config.autoSync]);
+    // TODO: Wire Auto-Sync interval (every 2s) when autoSync is enabled
+  }, [autoSync]);
 
   return (
     <div className="toolbar">
-      <button onClick={() => store.triggerSync()}>
-        {store.syncStatus.isSyncing ? 'Syncing...' : 'Sync Now'}
+      <button onClick={() => triggerSync()}>
+        {isSyncing ? 'Syncing...' : 'Sync Now'}
       </button>
-      <button className="secondary" onClick={() => store.addMoreRecords(6)}>
+      <button className="secondary" onClick={() => addMoreRecords(6)}>
         + Add 6 Records
       </button>
       <label className="toggle">
         <input
           type="checkbox"
-          checked={store.config.autoSync}
-          onChange={() => store.toggleAutoSync()}
+          checked={autoSync}
+          onChange={() => toggleAutoSync()}
         />
         Auto-Sync (every 2s)
       </label>
@@ -33,37 +34,41 @@ function SyncToolbar() {
 }
 
 function PeakInFlightCard() {
-  const metrics = useSyncStore((state) => state.metrics);
+  // TODO: Connect to useSyncStore (peakInFlight metric)
+  const peakInFlight = 0;
 
   return (
     <div className="card">
       <div className="card-label">Peak In-Flight (max 3)</div>
-      <div className="card-value">{metrics.peakInFlight}</div>
+      <div className="card-value">{peakInFlight}</div>
     </div>
   );
 }
 
 function MetricsGrid() {
-  const records = useSyncStore((state) => state.records);
-  const metrics = useSyncStore((state) => state.metrics);
+  // TODO: Connect to useSyncStore (record counts & cloudStoredCount metric)
+  const pendingCount = 0;
+  const syncedCount = 0;
+  const failedCount = 0;
+  const cloudStoredCount = 0;
 
   return (
     <div className="grid">
       <div className="card">
         <div className="card-label">Pending (Edge)</div>
-        <div className="card-value">{records.pending.length}</div>
+        <div className="card-value">{pendingCount}</div>
       </div>
       <div className="card">
         <div className="card-label">Synced (Edge)</div>
-        <div className="card-value">{records.synced.length}</div>
+        <div className="card-value">{syncedCount}</div>
       </div>
       <div className="card">
         <div className="card-label">Failed (Edge)</div>
-        <div className="card-value">{records.failed.length}</div>
+        <div className="card-value">{failedCount}</div>
       </div>
       <div className="card">
         <div className="card-label">Cloud Stored</div>
-        <div className="card-value">{metrics.cloudStoredCount}</div>
+        <div className="card-value">{cloudStoredCount}</div>
       </div>
       <PeakInFlightCard />
     </div>
@@ -71,21 +76,20 @@ function MetricsGrid() {
 }
 
 function StatusBanner() {
-  const syncStatus = useSyncStore((state) => state.syncStatus);
+  // TODO: Connect to useSyncStore (rateLimitMessage & lastError)
+  const rateLimitMessage: string | null = null;
+  const lastError: string | null = null;
 
-  if (!syncStatus.rateLimitMessage && !syncStatus.lastError) {
+  if (!rateLimitMessage && !lastError) {
     return null;
   }
 
-  return (
-    <div className="banner">
-      {syncStatus.rateLimitMessage ?? syncStatus.lastError}
-    </div>
-  );
+  return <div className="banner">{rateLimitMessage ?? lastError}</div>;
 }
 
 function RecordTable() {
-  const records = useSyncStore((state) => state.records);
+  // TODO: Connect to useSyncStore (pending, failed, synced records)
+  const records: EdgeSnapshot = { pending: [], failed: [], synced: [] };
   const all = [...records.pending, ...records.failed, ...records.synced].sort((a, b) =>
     a.id.localeCompare(b.id)
   );
