@@ -1,32 +1,24 @@
 import { create } from 'zustand';
-import { EdgeStore } from '../sync/edgeStore.ts';
-import { CloudApi } from '../sync/cloudApi.ts';
-import { SyncWorker } from '../sync/syncWorker.ts';
-import type { EdgeRecordInput, EdgeSnapshot } from '../sync/types.ts';
 
-let nextRecordSeq = 1;
+export type RecordStatus = 'pending' | 'synced' | 'failed';
 
-function createDemoRecords(count: number): EdgeRecordInput[] {
-  return Array.from({ length: count }, () => {
-    const seq = nextRecordSeq++;
-    return {
-      id: `rec-${String(seq).padStart(3, '0')}`,
-      payload: { seq, data: 'x'.repeat(40) },
-    };
-  });
+export interface SyncRecord {
+  id: string;
+  deviceId: string;
+  timestamp: number;
+  payload: Record<string, unknown>;
+  status: RecordStatus;
+  lastError?: string;
 }
 
-const edgeStore = new EdgeStore(createDemoRecords(10));
-const cloudApi = new CloudApi({
-  latencyMs: 120,
-  maxInFlight: 3,
-  failAfterWriteRecordIds: ['rec-001'],
-  invalidRecordIds: ['rec-004'],
-});
-const syncWorker = new SyncWorker(edgeStore, cloudApi, { batchSize: 2, maxRetries: 3 });
+export interface RecordBuckets {
+  pending: SyncRecord[];
+  synced: SyncRecord[];
+  failed: SyncRecord[];
+}
 
 export interface SyncStoreState {
-  records: EdgeSnapshot;
+  records: RecordBuckets;
   syncStatus: {
     isSyncing: boolean;
     lastError: string | null;
@@ -38,7 +30,6 @@ export interface SyncStoreState {
     totalRequests: number;
     peakInFlight: number;
     cloudStoredCount: number;
-    deduplicatedRequests: number;
   };
   config: {
     autoSync: boolean;
@@ -48,17 +39,31 @@ export interface SyncStoreState {
   triggerSync: () => Promise<void>;
 }
 
-function readMetrics(): SyncStoreState['metrics'] {
-  return {
-    totalRequests: cloudApi.metrics.totalRequests,
-    peakInFlight: cloudApi.metrics.peakInFlight,
-    cloudStoredCount: cloudApi.storedRecords.length,
-    deduplicatedRequests: cloudApi.metrics.deduplicatedRequests,
-  };
+const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+const INVALID_RECORD_IDS = new Set(['rec-004']);
+let nextRecordSeq = 1;
+let activeInFlight = 0;
+
+function createMockRecords(count: number): SyncRecord[] {
+  return Array.from({ length: count }, () => {
+    const seq = nextRecordSeq++;
+    return {
+      id: `rec-${String(seq).padStart(3, '0')}`,
+      deviceId: 'edge-01',
+      timestamp: Date.now(),
+      payload: { seq, data: 'x'.repeat(40) },
+      status: 'pending',
+    };
+  });
 }
 
 export const useSyncStore = create<SyncStoreState>((set, get) => ({
-  records: edgeStore.getSnapshot(),
+  records: {
+    pending: createMockRecords(10),
+    synced: [],
+    failed: [],
+  },
   syncStatus: {
     isSyncing: false,
     lastError: null,
@@ -66,14 +71,23 @@ export const useSyncStore = create<SyncStoreState>((set, get) => ({
     lastRunSynced: 0,
     lastRunFailed: 0,
   },
-  metrics: readMetrics(),
+  metrics: {
+    totalRequests: 0,
+    peakInFlight: 0,
+    cloudStoredCount: 0,
+  },
   config: {
     autoSync: false,
   },
 
   addMoreRecords: (count = 6) => {
-    edgeStore.addRecords(createDemoRecords(count));
-    set({ records: edgeStore.getSnapshot() });
+    const incoming = createMockRecords(count);
+    set((state) => ({
+      records: {
+        ...state.records,
+        pending: [...state.records.pending, ...incoming],
+      },
+    }));
   },
 
   toggleAutoSync: () => {
@@ -84,24 +98,67 @@ export const useSyncStore = create<SyncStoreState>((set, get) => ({
   },
 
   triggerSync: async () => {
+    const pendingSnapshot = get().records.pending;
+    if (pendingSnapshot.length === 0) {
+      return;
+    }
+
+    activeInFlight += 1;
+    const peakInFlight = Math.max(get().metrics.peakInFlight, activeInFlight);
+
     set((state) => ({
       syncStatus: {
         ...state.syncStatus,
         isSyncing: true,
         lastError: null,
       },
+      metrics: {
+        ...state.metrics,
+        totalRequests: state.metrics.totalRequests + 1,
+        peakInFlight,
+      },
     }));
 
-    const result = await syncWorker.sync();
+    // Simulate network latency to Cloud API
+    await delay(350);
+
+    activeInFlight -= 1;
+
+    const newlySynced: SyncRecord[] = [];
+    const newlyFailed: SyncRecord[] = [];
+
+    for (const rec of pendingSnapshot) {
+      if (INVALID_RECORD_IDS.has(rec.id)) {
+        newlyFailed.push({
+          ...rec,
+          status: 'failed',
+          lastError: 'Validation failed: invalid payload',
+        });
+      } else {
+        newlySynced.push({
+          ...rec,
+          status: 'synced',
+        });
+      }
+    }
+
+    const processedIds = new Set(pendingSnapshot.map((r) => r.id));
 
     set((state) => ({
-      records: edgeStore.getSnapshot(),
-      metrics: readMetrics(),
+      records: {
+        pending: state.records.pending.filter((r) => !processedIds.has(r.id)),
+        synced: [...state.records.synced, ...newlySynced],
+        failed: [...state.records.failed, ...newlyFailed],
+      },
+      metrics: {
+        ...state.metrics,
+        cloudStoredCount: state.metrics.cloudStoredCount + newlySynced.length,
+      },
       syncStatus: {
         ...state.syncStatus,
         isSyncing: false,
-        lastRunSynced: result.syncedCount,
-        lastRunFailed: result.failedCount,
+        lastRunSynced: newlySynced.length,
+        lastRunFailed: newlyFailed.length,
       },
     }));
   },

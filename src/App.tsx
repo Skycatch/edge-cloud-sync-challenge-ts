@@ -1,5 +1,10 @@
 import { useEffect } from 'react';
-import type { EdgeSnapshot } from './sync/types.ts';
+
+interface RecordItem {
+  id: string;
+  status: 'pending' | 'synced' | 'failed';
+  lastError?: string;
+}
 
 function SyncToolbar() {
   // TODO: Connect to useSyncStore
@@ -39,7 +44,7 @@ function PeakInFlightCard() {
 
   return (
     <div className="card">
-      <div className="card-label">Peak In-Flight (max 3)</div>
+      <div className="card-label">Peak In-Flight (max 1)</div>
       <div className="card-value">{peakInFlight}</div>
     </div>
   );
@@ -89,7 +94,11 @@ function StatusBanner() {
 
 function RecordTable() {
   // TODO: Connect to useSyncStore (pending, failed, synced records)
-  const records: EdgeSnapshot = { pending: [], failed: [], synced: [] };
+  const records: { pending: RecordItem[]; failed: RecordItem[]; synced: RecordItem[] } = {
+    pending: [],
+    failed: [],
+    synced: [],
+  };
   const all = [...records.pending, ...records.failed, ...records.synced].sort((a, b) =>
     a.id.localeCompare(b.id)
   );
